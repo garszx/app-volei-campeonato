@@ -11,12 +11,17 @@ interface ClassificacaoProps {
 export default function Classificacao({ abaAtiva, timesClassificacao, regras }: ClassificacaoProps) {
   if (abaAtiva !== 'classificacao') return null;
 
-  const timesChaveA = timesClassificacao.filter(t => t.chave === 'A');
-  const timesChaveB = timesClassificacao.filter(t => t.chave === 'B');
-  const timesUnica = timesClassificacao.filter(t => !t.chave || t.chave === 'U');
+  // Descobre automaticamente todas as chaves existentes (U, A, B, C, D...)
+  const chavesUnicas = Array.from(
+    new Set(timesClassificacao.map((t) => t.chave || 'U'))
+  ).sort((a, b) => {
+    if (a === 'U') return -1;
+    if (b === 'U') return 1;
+    return a.localeCompare(b);
+  });
 
-  const renderTabela = (timesParaRender: TimeDb[], titulo: string) => (
-    <div className={styles.tableCard}>
+  const renderTabela = (chaveKey: string, timesParaRender: TimeDb[], titulo: string) => (
+    <div key={chaveKey} className={styles.tableCard}>
       <h3 className={styles.tableTitle}>{titulo}</h3>
       <div className={styles.tableWrapper}>
         <div className={styles.tableContainer}>
@@ -33,7 +38,6 @@ export default function Classificacao({ abaAtiva, timesClassificacao, regras }: 
             </thead>
             <tbody>
               {timesParaRender.map((time, index) => {
-                // A UI vai puxar os pontos reais se for sistema de pontos, ou as vitórias processadas pelo backend.
                 const valorPrincipal = time.pontos_classificacao || 0;
 
                 return (
@@ -43,9 +47,9 @@ export default function Classificacao({ abaAtiva, timesClassificacao, regras }: 
                       <div className={styles.teamCell}>
                         {regras?.mostrarLogos && (
                           <div className={styles.escudoWrapperClassif}>
-                             <Image src={time.escudoUrl} alt="Escudo" width={30} height={30} className={styles.imageContain} />
+                            <Image src={time.escudoUrl} alt="Escudo" width={30} height={30} className={styles.imageContain} />
                           </div>
-                        )} 
+                        )}
                         {time.nome}
                       </div>
                     </td>
@@ -67,11 +71,20 @@ export default function Classificacao({ abaAtiva, timesClassificacao, regras }: 
     <div className={`${styles.showOnPrint} ${styles.printPageBreak}`}>
       <h2 className={`${styles.hideOnScreen} ${styles.printTitle}`}>Classificação Final</h2>
       <div className={styles.centerContainer}>
-        {timesUnica.length > 0 && renderTabela(timesUnica, '🏆 Classificação Geral (Chave Única)')}
-        {timesChaveA.length > 0 && renderTabela(timesChaveA, '🏆 Classificação - Grupo A')}
-        {timesChaveB.length > 0 && renderTabela(timesChaveB, '🏆 Classificação - Grupo B')}
+        {chavesUnicas.map((chave) => {
+          const timesDoGrupo = timesClassificacao.filter((t) => (t.chave || 'U') === chave);
+          if (timesDoGrupo.length === 0) return null;
+
+          const titulo =
+            chave === 'U'
+              ? '🏆 Classificação Geral (Chave Única)'
+              : `🏆 Classificação - Grupo ${chave}`;
+
+          return renderTabela(chave, timesDoGrupo, titulo);
+        })}
+
         <p className={styles.rodapeAviso}>
-          * Desempates baseados no Artigo 19º: 1º Pontos/Vitórias, 2º Set Average, 3º Point Average.
+          - Desempates baseados no Artigo 19º: 1º Pontos/Vitórias, 2º Set Average, 3º Point Average.
         </p>
       </div>
     </div>
