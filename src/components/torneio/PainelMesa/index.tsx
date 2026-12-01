@@ -12,17 +12,19 @@ interface PainelMesaProps {
   mostrarEditorEquipes: boolean; setMostrarEditorEquipes: (v: boolean) => void;
   timesMap: Record<string, TimeDb>; timesBase: Time[]; partidas: Partida[];
   jogoAtual: Partida | undefined; proximoJogo: Partida | undefined; isInvertido: boolean;
-  
+
   atualizarNomeEquipe: (id: string, nome: string) => void;
   handleUploadLogoGlobal: (id: string, e: React.ChangeEvent<HTMLInputElement>) => void;
   atualizarChaveEquipe: (id: string, chave: string) => void;
   atualizarPlacar: (id: string, time: 'A'|'B', valor: number) => void;
   inverterLados: (id: string, estadoAtual: boolean) => void;
   encerrarAcao: (jogo: Partida) => void; iniciarPartida: (id: string) => void;
+  adicionarPartidaManual: (fase: string, timeAId: string, timeBId: string, horario: string) => void;
+  excluirPartida: (id: string) => void;
   gerarSemifinais: () => void; gerarFinalDireta: () => void;
   encerrarCampeonatoPontosCorridos: () => void; gerarFinais: () => void;
   baixarQRCode: () => void; compartilharLink: () => void; gerarRelatorioELimpar: () => void;
-  
+
   partidaEditando: string | null; setPartidaEditando: (id: string | null) => void;
   abrirEdicao: (p: Partida) => void; salvarEdicao: (id: string) => void;
   editPontosA: number; setEditPontosA: (v: number) => void;
@@ -38,18 +40,22 @@ interface PainelMesaProps {
 
 export default function PainelMesa(props: PainelMesaProps) {
   const [cooldownBotao, setCooldownBotao] = useState(false);
+  const [novaFase, setNovaFase] = useState('quartas');
+  const [novoTimeA, setNovoTimeA] = useState('');
+  const [novoTimeB, setNovoTimeB] = useState('');
+  const [novoHorario, setNovoHorario] = useState('14:00');
 
   if (props.abaAtiva !== 'admin') return null;
   const { nivelAcesso, regras, statusTorneio, timesMap, partidas, jogoAtual, proximoJogo, isInvertido } = props;
   const isMd3Geral = regras?.formatoGrupos?.includes('melhor_de_3') || regras?.formatoFinais?.includes('melhor_de_3');
-  
+
   const tA_UI = isInvertido && jogoAtual ? jogoAtual.timeB : jogoAtual?.timeA;
   const tB_UI = isInvertido && jogoAtual ? jogoAtual.timeA : jogoAtual?.timeB;
   const ptsA_UI = isInvertido && jogoAtual ? jogoAtual.pontosB : jogoAtual?.pontosA;
   const ptsB_UI = isInvertido && jogoAtual ? jogoAtual.pontosA : jogoAtual?.pontosB;
   const setsA_UI = isInvertido && jogoAtual ? jogoAtual.setsVencidosB : jogoAtual?.setsVencidosA;
   const setsB_UI = isInvertido && jogoAtual ? jogoAtual.setsVencidosA : jogoAtual?.setsVencidosB;
-  
+
   const logicalLeftTeam = isInvertido ? 'B' : 'A';
   const logicalRightTeam = isInvertido ? 'A' : 'B';
 
@@ -65,10 +71,10 @@ export default function PainelMesa(props: PainelMesaProps) {
   if (nivelAcesso === 'visitante') {
     return (
       <div className={styles.container}>
-        <form onSubmit={props.handleLogin} className={styles.adminList} style={{maxWidth: '400px', borderColor: '#334155'}}>
-          <h2 style={{color: '#f8fafc', textAlign: 'center', marginBottom: '1.5rem'}}>🔒 Acesso Restrito</h2>
-          <input type="password" placeholder="Senha da Mesa ou Mestre" style={{width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #334155', backgroundColor: '#0f172a', color: 'white', marginBottom: '1rem', outline: 'none'}} value={props.senha} onChange={(e) => props.setSenha(e.target.value)} />
-          <button type="submit" className={styles.btnEncerrar} style={{backgroundColor: 'var(--cor-destaque, #3b82f6)'}}>Acessar</button>
+        <form onSubmit={props.handleLogin} className={styles.adminList} style={{ maxWidth: '400px', borderColor: '#334155' }}>
+          <h2 style={{ color: '#f8fafc', textAlign: 'center', marginBottom: '1.5rem' }}>🔒 Acesso Restrito</h2>
+          <input type="password" placeholder="Senha da Mesa ou Mestre" style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #334155', backgroundColor: '#0f172a', color: 'white', marginBottom: '1rem', outline: 'none' }} value={props.senha} onChange={(e) => props.setSenha(e.target.value)} />
+          <button type="submit" className={styles.btnEncerrar} style={{ backgroundColor: 'var(--cor-destaque, #3b82f6)' }}>Acessar</button>
         </form>
       </div>
     );
@@ -99,9 +105,13 @@ export default function PainelMesa(props: PainelMesaProps) {
                       <input type="text" defaultValue={t.nome} onBlur={(e) => props.atualizarNomeEquipe(t.id, e.target.value)} style={{ width: '100%', padding: '8px', backgroundColor: '#334155', color: 'white', border: 'none', borderRadius: '8px', outline: 'none' }} />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      {regras?.mostrarLogos ? ( <input type="file" accept="image/*" onChange={(e) => props.handleUploadLogoGlobal(t.id, e)} style={{ fontSize: '11px', color: '#94a3b8', maxWidth: '130px' }} /> ) : <div />}
+                      {regras?.mostrarLogos ? (<input type="file" accept="image/*" onChange={(e) => props.handleUploadLogoGlobal(t.id, e)} style={{ fontSize: '11px', color: '#94a3b8', maxWidth: '130px' }} />) : <div />}
                       <select value={t.chave || 'U'} onChange={(e) => props.atualizarChaveEquipe(t.id, e.target.value)} style={{ padding: '6px', backgroundColor: '#ef4444', color: 'white', border: 'none', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold', outline: 'none', cursor: 'pointer' }}>
-                        <option value="U">🏆 Chave Única</option><option value="A">🅰️ Grupo A</option><option value="B">🅱️ Grupo B</option>
+                        <option value="U">🏆 Chave Única</option>
+                        <option value="A">🅰️ Grupo A</option>
+                        <option value="B">🅱️ Grupo B</option>
+                        <option value="C">🇨 Grupo C</option>
+                        <option value="D">🇩 Grupo D</option>
                       </select>
                     </div>
                   </div>
@@ -140,7 +150,7 @@ export default function PainelMesa(props: PainelMesaProps) {
             </div>
             <div className={styles.sets}>Sets: {setsA_UI || 0} x {setsB_UI || 0}</div>
           </div>
-          
+
           <div className={styles.timesContainer}>
             <div className={styles.timeBox}>
               <div className={styles.nomeTime}>{tA_UI.nome}</div>
@@ -164,9 +174,9 @@ export default function PainelMesa(props: PainelMesaProps) {
                 </button>
               </div>
             </div>
-            
+
             <div className={styles.versus}>X</div>
-            
+
             <div className={styles.timeBox}>
               <div className={styles.nomeTime}>{tB_UI.nome}</div>
               <div className={styles.pontos}>{ptsB_UI}</div>
@@ -190,32 +200,96 @@ export default function PainelMesa(props: PainelMesaProps) {
               </div>
             </div>
           </div>
-          
+
           <button className={styles.btnEncerrar} onClick={() => props.encerrarAcao(jogoAtual)}>Encerrar Set / Partida</button>
         </div>
       ) : proximoJogo ? (
-        <div className={styles.placarBase} style={{textAlign: 'center', padding: '3rem 2rem'}}>
+        <div className={styles.placarBase} style={{ textAlign: 'center', padding: '3rem 2rem' }}>
           <h2 className={styles.titulo}>Próxima Partida: {proximoJogo.horario}</h2>
-          <div style={{fontSize: '2rem', fontWeight: '800', color: '#f8fafc', margin: '2rem 0'}}>
-            {proximoJogo.timeA.nome} <span style={{color: '#475569', margin: '0 1rem'}}>X</span> {proximoJogo.timeB.nome}
+          <div style={{ fontSize: '2rem', fontWeight: '800', color: '#f8fafc', margin: '2rem 0' }}>
+            {proximoJogo.timeA.nome} <span style={{ color: '#475569', margin: '0 1rem' }}>X</span> {proximoJogo.timeB.nome}
           </div>
-          <button className={styles.btnEncerrar} style={{backgroundColor: 'var(--cor-destaque, #3b82f6)'}} onClick={() => props.iniciarPartida(proximoJogo.id)}>Iniciar Jogo</button>
+          <button className={styles.btnEncerrar} style={{ backgroundColor: 'var(--cor-destaque, #3b82f6)' }} onClick={() => props.iniciarPartida(proximoJogo.id)}>Iniciar Jogo</button>
         </div>
       ) : statusTorneio === 'fase_grupos' ? (
-        <div className={styles.placarBase} style={{textAlign: 'center'}}>
+        <div className={styles.placarBase} style={{ textAlign: 'center' }}>
           <h2 className={styles.titulo} style={{ marginBottom: '1.5rem' }}>Fase de Grupos Encerrada!</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-            {props.timesBase.length >= 4 && ( <button className={styles.btnEncerrar} style={{backgroundColor: 'var(--cor-destaque, #3b82f6)'}} onClick={props.gerarSemifinais}>🏆 Avançar para Semifinais</button> )}
-            {props.timesBase.length >= 3 && ( <button className={styles.btnEncerrar} style={{ backgroundColor: '#10b981' }} onClick={props.gerarFinalDireta}>🥇 Gerar Grande Final Direta (1º x 2º)</button> )}
+            {props.timesBase.length >= 4 && (<button className={styles.btnEncerrar} style={{ backgroundColor: 'var(--cor-destaque, #3b82f6)' }} onClick={props.gerarSemifinais}>🏆 Avançar para Semifinais</button>)}
+            {props.timesBase.length >= 3 && (<button className={styles.btnEncerrar} style={{ backgroundColor: '#10b981' }} onClick={props.gerarFinalDireta}>🥇 Gerar Grande Final Direta (1º x 2º)</button>)}
             <button className={styles.btnEncerrar} style={{ backgroundColor: '#f59e0b' }} onClick={props.encerrarCampeonatoPontosCorridos}>🛑 Encerrar e Coroar Campeão</button>
           </div>
         </div>
       ) : statusTorneio === 'semifinais' ? (
-        <div className={styles.placarBase} style={{textAlign: 'center'}}>
+        <div className={styles.placarBase} style={{ textAlign: 'center' }}>
           <h2 className={styles.titulo}>Semifinais Encerradas!</h2>
-          <button className={styles.btnEncerrar} style={{marginTop: '2rem'}} onClick={props.gerarFinais}>Gerar Final</button>
+          <button className={styles.btnEncerrar} style={{ marginTop: '2rem' }} onClick={props.gerarFinais}>Gerar Final</button>
         </div>
       ) : null}
+
+      {statusTorneio !== 'aguardando_sorteio' && (
+        <div className={styles.adminList} style={{ borderColor: 'var(--cor-destaque, #3b82f6)', marginBottom: '20px' }}>
+          <h3 style={{ textAlign: 'center', marginBottom: '12px', color: '#f8fafc', fontSize: '1rem' }}>
+            ➕ Montar Jogo / Mata-Mata Livre
+          </h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+            <select
+              value={novaFase}
+              onChange={(e) => setNovaFase(e.target.value)}
+              style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #334155' }}
+            >
+              <option value="repescagem">Repescagem / Play-in</option>
+              <option value="quartas">Quartas de Final</option>
+              <option value="semifinal">Semifinal</option>
+              <option value="terceiro_lugar">Disputa de 3º e 4º</option>
+              <option value="final">Grande Final</option>
+              <option value="grupos">Fase de Grupos</option>
+            </select>
+
+            <select
+              value={novoTimeA}
+              onChange={(e) => setNovoTimeA(e.target.value)}
+              style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #334155' }}
+            >
+              <option value="">Time A...</option>
+              {Object.values(timesMap).map((t) => (
+                <option key={t.id} value={t.id}>{t.nome}</option>
+              ))}
+            </select>
+
+            <select
+              value={novoTimeB}
+              onChange={(e) => setNovoTimeB(e.target.value)}
+              style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #334155' }}
+            >
+              <option value="">Time B...</option>
+              {Object.values(timesMap).map((t) => (
+                <option key={t.id} value={t.id}>{t.nome}</option>
+              ))}
+            </select>
+
+            <input
+              type="time"
+              value={novoHorario}
+              onChange={(e) => setNovoHorario(e.target.value)}
+              style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #334155' }}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              props.adicionarPartidaManual(novaFase, novoTimeA, novoTimeB, novoHorario);
+              setNovoTimeA('');
+              setNovoTimeB('');
+            }}
+            className={styles.btnEncerrar}
+            style={{ backgroundColor: '#10b981', padding: '0.7rem', fontSize: '0.9rem' }}
+          >
+            + Adicionar Confronto na Tabela
+          </button>
+        </div>
+      )}
 
       <div className={styles.adminList} style={{ borderColor: nivelAcesso === 'mestre' ? '#ef4444' : '#334155' }}>
         <h3 style={{ textAlign: 'center', marginBottom: '15px', color: nivelAcesso === 'mestre' ? '#ef4444' : '#94a3b8' }}>{nivelAcesso === 'mestre' ? '👑 MODO MESTRE: Editar Qualquer Partida' : '✏️ Editar Partidas Finalizadas'}</h3>
@@ -225,20 +299,20 @@ export default function PainelMesa(props: PainelMesaProps) {
               {props.partidaEditando === p.id ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                   {nivelAcesso === 'mestre' && (
-                      <div style={{display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap'}}>
-                          <input type="time" value={props.editHorario} onChange={e => props.setEditHorario(e.target.value)} style={{padding: '8px', borderRadius: '8px', backgroundColor: '#1e293b', color: 'var(--cor-destaque, #38bdf8)', border: '1px solid var(--cor-destaque, #38bdf8)', outline: 'none', fontWeight: 'bold'}} />
-                          <select value={props.editMestreStatus} onChange={e => props.setEditMestreStatus(e.target.value)} style={{padding: '8px', borderRadius: '8px', backgroundColor: '#1e293b', color: 'white', border: '1px solid #334155', outline: 'none'}}>
-                              <option value="pendente">Pendente</option><option value="em_andamento">Em Andamento</option><option value="finalizado">Finalizado</option>
-                          </select>
-                      </div>
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                      <input type="time" value={props.editHorario} onChange={e => props.setEditHorario(e.target.value)} style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#1e293b', color: 'var(--cor-destaque, #38bdf8)', border: '1px solid var(--cor-destaque, #38bdf8)', outline: 'none', fontWeight: 'bold' }} />
+                      <select value={props.editMestreStatus} onChange={e => props.setEditMestreStatus(e.target.value)} style={{ padding: '8px', borderRadius: '8px', backgroundColor: '#1e293b', color: 'white', border: '1px solid #334155', outline: 'none' }}>
+                        <option value="pendente">Pendente</option><option value="em_andamento">Em Andamento</option><option value="finalizado">Finalizado</option>
+                      </select>
+                    </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ flex: 1, textAlign: 'center' }}>
                       {nivelAcesso === 'mestre' ? (
-                          <select value={props.editMestreTimeA} onChange={e => props.setEditMestreTimeA(e.target.value)} style={{width: '100%', padding: '8px', marginBottom: '10px', borderRadius: '8px', background: '#1e293b', color: 'white', border: '1px solid #334155'}}>
-                              {Object.values(timesMap).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                          </select>
-                      ) : ( <div style={{fontWeight: '700', color: '#f8fafc', marginBottom: '10px'}}>{p.timeA.nome}</div> )}
+                        <select value={props.editMestreTimeA} onChange={e => props.setEditMestreTimeA(e.target.value)} style={{ width: '100%', padding: '8px', marginBottom: '10px', borderRadius: '8px', background: '#1e293b', color: 'white', border: '1px solid #334155' }}>
+                          {Object.values(timesMap).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                        </select>
+                      ) : (<div style={{ fontWeight: '700', color: '#f8fafc', marginBottom: '10px' }}>{p.timeA.nome}</div>)}
                       <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Pontos</label>
                       <input type="number" value={props.editPontosA} onChange={e => props.setEditPontosA(Number(e.target.value))} style={{ width: '100%', maxWidth: '80px', textAlign: 'center', padding: '8px', borderRadius: '8px', border: '1px solid #475569', background: '#1e293b', color: 'white', fontSize: '1.25rem', fontWeight: 'bold' }} />
                       {isMd3Geral && <><label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginTop: '10px', marginBottom: '4px' }}>Sets</label><input type="number" value={props.editSetsA} onChange={e => props.setEditSetsA(Number(e.target.value))} style={{ width: '100%', maxWidth: '80px', textAlign: 'center', padding: '8px', borderRadius: '8px', border: '1px solid #475569', background: '#1e293b', color: 'white' }} /></>}
@@ -246,10 +320,10 @@ export default function PainelMesa(props: PainelMesaProps) {
                     <span style={{ fontWeight: '900', color: '#475569', margin: '0 15px' }}>X</span>
                     <div style={{ flex: 1, textAlign: 'center' }}>
                       {nivelAcesso === 'mestre' ? (
-                          <select value={props.editMestreTimeB} onChange={e => props.setEditMestreTimeB(e.target.value)} style={{width: '100%', padding: '8px', marginBottom: '10px', borderRadius: '8px', background: '#1e293b', color: 'white', border: '1px solid #334155'}}>
-                              {Object.values(timesMap).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                          </select>
-                      ) : ( <div style={{fontWeight: '700', color: '#f8fafc', marginBottom: '10px'}}>{p.timeB.nome}</div> )}
+                        <select value={props.editMestreTimeB} onChange={e => props.setEditMestreTimeB(e.target.value)} style={{ width: '100%', padding: '8px', marginBottom: '10px', borderRadius: '8px', background: '#1e293b', color: 'white', border: '1px solid #334155' }}>
+                          {Object.values(timesMap).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                        </select>
+                      ) : (<div style={{ fontWeight: '700', color: '#f8fafc', marginBottom: '10px' }}>{p.timeB.nome}</div>)}
                       <label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>Pontos</label>
                       <input type="number" value={props.editPontosB} onChange={e => props.setEditPontosB(Number(e.target.value))} style={{ width: '100%', maxWidth: '80px', textAlign: 'center', padding: '8px', borderRadius: '8px', border: '1px solid #475569', background: '#1e293b', color: 'white', fontSize: '1.25rem', fontWeight: 'bold' }} />
                       {isMd3Geral && <><label style={{ fontSize: '12px', color: '#94a3b8', display: 'block', marginTop: '10px', marginBottom: '4px' }}>Sets</label><input type="number" value={props.editSetsB} onChange={e => props.setEditSetsB(Number(e.target.value))} style={{ width: '100%', maxWidth: '80px', textAlign: 'center', padding: '8px', borderRadius: '8px', border: '1px solid #475569', background: '#1e293b', color: 'white' }} /></>}
@@ -268,9 +342,9 @@ export default function PainelMesa(props: PainelMesaProps) {
                 </div>
               ) : (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{display: 'flex', flexDirection: 'column'}}>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <span style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '4px' }}>Jogo {idx + 1} {p.status !== 'finalizado' && `(${p.status})`}</span>
-                    <span style={{fontWeight: '700', color: '#f8fafc', fontSize: '0.9rem'}}>{p.timeA.nome} {p.pontosA} x {p.pontosB} {p.timeB.nome}</span>
+                    <span style={{ fontWeight: '700', color: '#f8fafc', fontSize: '0.9rem' }}>{p.timeA.nome} {p.pontosA} x {p.pontosB} {p.timeB.nome}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button onClick={() => window.open(`/torneio/${window.location.pathname.split('/')[2]}/sumula/${p.id}`, '_blank')} style={{ padding: '6px 12px', background: 'var(--cor-destaque, #3b82f6)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', flexShrink: 0 }}>
@@ -279,6 +353,14 @@ export default function PainelMesa(props: PainelMesaProps) {
                     <button onClick={() => props.abrirEdicao(p)} style={{ padding: '6px 12px', background: nivelAcesso === 'mestre' ? '#ef4444' : '#334155', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', flexShrink: 0 }}>
                       ✏️ Editar
                     </button>
+                    {nivelAcesso === 'mestre' && (
+                      <button
+                        onClick={() => props.excluirPartida(p.id)}
+                        style={{ padding: '6px 10px', background: 'transparent', color: '#ef4444', border: '1px solid #ef4444', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold', flexShrink: 0 }}
+                      >
+                        🗑️
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -287,7 +369,7 @@ export default function PainelMesa(props: PainelMesaProps) {
         </div>
       </div>
 
-      <div style={{display: 'flex', gap: '20px', width: '100%', maxWidth: '600px', flexWrap: 'wrap', marginTop: '2rem'}}>
+      <div style={{ display: 'flex', gap: '20px', width: '100%', maxWidth: '600px', flexWrap: 'wrap', marginTop: '2rem' }}>
         <div className={styles.adminList} style={{ flex: 1, minWidth: '250px', textAlign: 'center', margin: 0 }}>
           <h3 style={{ marginBottom: '15px', color: '#f8fafc', fontSize: '1rem' }}>📲 Compartilhar Torneio</h3>
           <div style={{ background: 'white', padding: '10px', borderRadius: '12px', display: 'inline-block', marginBottom: '15px' }}>
@@ -299,11 +381,11 @@ export default function PainelMesa(props: PainelMesaProps) {
             <button onClick={props.compartilharLink} className={styles.btnEncerrar} style={{ backgroundColor: 'var(--cor-destaque, #3b82f6)', padding: '0.75rem', fontSize: '0.875rem' }}>🔗 Copiar Link</button>
           </div>
         </div>
-        
+
         <div className={styles.adminList} style={{ flex: 1, minWidth: '250px', textAlign: 'center', margin: 0, borderColor: '#ef4444' }}>
           <h3 style={{ color: '#ef4444', marginBottom: '10px', fontSize: '1rem' }}>Gerar Relatório e Encerrar</h3>
           <p style={{ color: '#94a3b8', fontSize: '12px', marginBottom: '20px' }}>Salve o PDF deste campeonato e limpe o banco de dados.</p>
-          <button className={styles.btnEncerrar} style={{backgroundColor: '#ef4444', padding: '0.75rem', fontSize: '0.875rem'}} onClick={props.gerarRelatorioELimpar}>🖨️ Salvar PDF e Excluir Torneio</button>
+          <button className={styles.btnEncerrar} style={{ backgroundColor: '#ef4444', padding: '0.75rem', fontSize: '0.875rem' }} onClick={props.gerarRelatorioELimpar}>🖨️ Salvar PDF e Excluir Torneio</button>
         </div>
       </div>
     </div>

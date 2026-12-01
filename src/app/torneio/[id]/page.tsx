@@ -18,9 +18,10 @@ import CadastroElencos from '../../../components/torneio/PainelMesa/CadastroElen
 export default function HubTorneio() {
   const params = useParams();
   const torneioId = params.id as string;
-  
+
   const [abaAtiva, setAbaAtiva] = useState<'jogos' | 'classificacao' | 'live' | 'admin'>('jogos');
   const [regrasAtualizadas, setRegrasAtualizadas] = useState<Regras | null>(null);
+  const [qtdGrupos, setQtdGrupos] = useState<number>(2);
 
   const torneio = useTorneio(torneioId);
 
@@ -97,8 +98,28 @@ export default function HubTorneio() {
             <button className={`${styles.tabBtn} ${abaAtiva === 'live' ? styles.tabBtnActive : ''}`} onClick={() => trocarAba('live')}>Telão Ao Vivo</button>
             <button className={`${styles.tabBtn} ${abaAtiva === 'admin' ? styles.tabBtnAdminActive : ''}`} onClick={() => trocarAba('admin')}>⚙️ Mesa {torneio.nivelAcesso === 'mestre' && '👑'}</button>
           </div>
+
           {torneio.statusTorneio === 'aguardando_sorteio' && abaAtiva === 'jogos' && (
-            <button className={`${styles.btnGerar} no-print`} onClick={torneio.gerarTabelaDinamica}>Embaralhar e Gerar Grupos</button>
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '12px' }}>
+              <select
+                value={qtdGrupos}
+                onChange={(e) => setQtdGrupos(Number(e.target.value))}
+                style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: '#1e293b', color: '#f8fafc', border: '1px solid #475569', fontWeight: 'bold', fontSize: '14px' }}
+              >
+                <option value={1}>Grupo Único (Todos contra todos)</option>
+                <option value={2}>2 Grupos (A e B)</option>
+                <option value={3}>3 Grupos (A, B e C)</option>
+                <option value={4}>4 Grupos (A, B, C e D)</option>
+                <option value={0}>Sem Grupos (Só Mata-Mata Livre)</option>
+              </select>
+              <button
+                className={styles.btnGerar}
+                style={{ margin: 0 }}
+                onClick={() => torneio.gerarTabelaDinamica(qtdGrupos)}
+              >
+                {qtdGrupos === 0 ? 'Iniciar Mata-Mata Livre' : 'Embaralhar e Gerar Grupos'}
+              </button>
+            </div>
           )}
         </div>
 
@@ -115,11 +136,11 @@ export default function HubTorneio() {
         )}
 
         <TabelaJogos abaAtiva={abaAtiva} partidas={torneio.partidas} regras={regrasAtivas} />
-        
+
         <Classificacao abaAtiva={abaAtiva} timesClassificacao={torneio.timesClassificacao} regras={regrasAtivas} />
-        
+
         <TelaoLive abaAtiva={abaAtiva} jogoAtual={torneio.jogoAtual} proximoJogo={torneio.proximoJogo} regras={regrasAtivas} isInvertido={torneio.isInvertido} />
-        
+
         <PainelMesa abaAtiva={abaAtiva} {...torneio} regras={regrasAtivas} />
       </div>
     </div>

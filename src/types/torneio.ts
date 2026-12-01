@@ -7,6 +7,7 @@ export interface Regras {
   nomeCampeonato?: string;
   logoUrl?: string;
   corPrimaria?: string;
+  qtdGrupos?: number;
 }
 
 export interface Time {
@@ -26,7 +27,7 @@ export interface TimeDb extends Time {
   sets_average?: number;
   points_average?: number;
   vitorias_calculadas?: number;
-  jogadores?: Jogador[]
+  jogadores?: Jogador[];
 }
 
 export interface Partida {
@@ -44,8 +45,7 @@ export interface Partida {
   timeA: Time | TimeDb;
   timeB: Time | TimeDb;
   lado_invertido?: boolean;
-  
-  
+
   time_a_id?: string;
   time_b_id?: string;
   pontos_a?: number;

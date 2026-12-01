@@ -16,10 +16,10 @@ export function useTorneio(torneioId: string) {
   const [statusTorneio, setStatusTorneio] = useState<string>('');
   const [regras, setRegras] = useState<Regras | null>(null);
   const [timesMap, setTimesMap] = useState<Record<string, TimeDb>>({});
-  
+
   const [senha, setSenha] = useState('');
   const [nivelAcesso, setNivelAcesso] = useState<'visitante' | 'mesario' | 'mestre'>('visitante');
-  
+
   const [mostrarEditorEquipes, setMostrarEditorEquipes] = useState(false);
   const [partidaEditando, setPartidaEditando] = useState<string | null>(null);
   const [editPontosA, setEditPontosA] = useState(0);
@@ -138,22 +138,22 @@ export function useTorneio(torneioId: string) {
           placarOtimistaRef.current[dados.id] = { pontosA: dados.pontos_a, pontosB: dados.pontos_b };
         }
 
-        setPartidas(prev => prev.map(p => 
-          p.id === dados.id 
-            ? { 
-                ...p, 
+        setPartidas(prev => prev.map(p =>
+          p.id === dados.id
+            ? {
+                ...p,
                 horario: dados.horario ?? p.horario,
                 fase: dados.fase ?? p.fase,
-                pontosA: isClicandoAgora ? p.pontosA : dados.pontos_a, 
-                pontosB: isClicandoAgora ? p.pontosB : dados.pontos_b, 
-                setsVencidosA: dados.sets_vencidos_a, 
-                setsVencidosB: dados.sets_vencidos_b, 
+                pontosA: isClicandoAgora ? p.pontosA : dados.pontos_a,
+                pontosB: isClicandoAgora ? p.pontosB : dados.pontos_b,
+                setsVencidosA: dados.sets_vencidos_a,
+                setsVencidosB: dados.sets_vencidos_b,
                 status: dados.status,
                 parciais: dados.parciais,
                 lado_invertido: dados.lado_invertido ?? p.lado_invertido,
                 timeA: dados.time_a_id && mapaAtual[dados.time_a_id] ? mapaAtual[dados.time_a_id] : p.timeA,
                 timeB: dados.time_b_id && mapaAtual[dados.time_b_id] ? mapaAtual[dados.time_b_id] : p.timeB
-              } 
+              }
             : p
         ));
       })
@@ -164,11 +164,11 @@ export function useTorneio(torneioId: string) {
     };
   }, [torneioId, carregarDados]);
 
-  const handleLogin = (e: FormEvent) => { 
-    e.preventDefault(); 
+  const handleLogin = (e: FormEvent) => {
+    e.preventDefault();
     if (senha === 'mestre') setNivelAcesso('mestre');
     else if (senha === (regras?.senhaAdmin || 'volei2026')) setNivelAcesso('mesario');
-    else alert('Senha incorreta! Acesso negado.'); 
+    else alert('Senha incorreta! Acesso negado.');
   };
 
   const fazerLogout = () => {
@@ -176,7 +176,7 @@ export function useTorneio(torneioId: string) {
   };
 
   const atualizarNomeEquipe = async (timeId: string, novoNome: string) => {
-    if (!novoNome || novoNome.trim() === '' || timesMap[timeId]?.nome === novoNome) return; 
+    if (!novoNome || novoNome.trim() === '' || timesMap[timeId]?.nome === novoNome) return;
     await supabase.from('times').update({ nome: novoNome }).eq('id', timeId);
     await carregarDados();
   };
@@ -186,20 +186,20 @@ export function useTorneio(torneioId: string) {
     if (!file) return;
     const reader = new FileReader();
     reader.onloadend = async () => {
-       const base64 = reader.result as string;
-       await supabase.from('times').update({ escudo_url: base64 }).eq('id', timeId);
-       await carregarDados();
+      const base64 = reader.result as string;
+      await supabase.from('times').update({ escudo_url: base64 }).eq('id', timeId);
+      await carregarDados();
     };
     reader.readAsDataURL(file);
   };
 
   const atualizarChaveEquipe = async (timeId: string, novaChave: string) => {
-    if (!novaChave || timesMap[timeId]?.chave === novaChave) return; 
+    if (!novaChave || timesMap[timeId]?.chave === novaChave) return;
     await supabase.from('times').update({ chave: novaChave }).eq('id', timeId);
     await carregarDados();
   };
 
-  const iniciarPartida = async (id: string) => { 
+  const iniciarPartida = async (id: string) => {
     setPartidas(prev => prev.map(p => p.id === id ? { ...p, status: 'em_andamento' } : p));
     await supabase.from('partidas').update({ status: 'em_andamento' }).eq('id', id);
   };
@@ -218,7 +218,7 @@ export function useTorneio(torneioId: string) {
       setPartidas(prev => prev.map(p => p.id === id ? { ...p, lado_invertido: estadoAtual } : p));
     }
   };
-  
+
   const atualizarPlacar = async (id: string, time: 'A' | 'B', valor: number) => {
     if (bloqueioCliqueRef.current) return;
 
@@ -236,7 +236,7 @@ export function useTorneio(torneioId: string) {
 
     placarOtimistaRef.current[id] = { pontosA: novoA, pontosB: novoB };
 
-    setPartidas(prevPartidas => 
+    setPartidas(prevPartidas =>
       prevPartidas.map(p => (p.id === id ? { ...p, pontosA: novoA, pontosB: novoB } : p))
     );
 
@@ -269,42 +269,91 @@ export function useTorneio(torneioId: string) {
     } catch { alert("Falha de conexão."); }
   };
 
-  const gerarTabelaDinamica = async () => {
-    if (!confirm("Isso vai embaralhar as equipas e gerar a tabela de jogos oficial. Tem a certeza?")) return;
-    try { 
-      await fetch('/api/torneios/gerar-tabela', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId }) }); 
+  const gerarTabelaDinamica = async (qtdGrupos?: number) => {
+    const msg =
+      qtdGrupos === 0
+        ? 'Iniciar torneio em modo Só Mata-Mata (sem fase de grupos)?'
+        : `Embaralhar as equipes em ${qtdGrupos === 1 ? 'Grupo Único' : `${qtdGrupos ?? 2} grupos`} e gerar a tabela oficial?`;
+    if (!confirm(msg)) return;
+    try {
+      await fetch('/api/torneios/gerar-tabela', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ torneioId, qtdGrupos })
+      });
       await carregarDados();
     } catch { alert("Falha de conexão."); }
   };
 
+  const adicionarPartidaManual = async (
+    fase: string,
+    timeAId: string,
+    timeBId: string,
+    horario: string
+  ) => {
+    if (!timeAId || !timeBId) return alert('Selecione as duas equipes.');
+    if (timeAId === timeBId) return alert('Selecione duas equipes diferentes.');
+
+    const proximaOrdem =
+      partidas.length > 0 ? Math.max(...partidas.map((p) => p.ordem || 0)) + 1 : 1;
+
+    const { error } = await supabase.from('partidas').insert({
+      torneio_id: torneioId,
+      fase,
+      status: 'pendente',
+      horario: horario || '00:00',
+      time_a_id: timeAId,
+      time_b_id: timeBId,
+      ordem: proximaOrdem,
+      pontos_a: 0,
+      pontos_b: 0,
+      sets_vencidos_a: 0,
+      sets_vencidos_b: 0,
+    });
+
+    if (error) {
+      alert('Erro ao adicionar jogo: ' + error.message);
+      return;
+    }
+
+    await carregarDados();
+  };
+
+  const excluirPartida = async (id: string) => {
+    if (!confirm('Tem certeza que deseja excluir esta partida?')) return;
+    const { error } = await supabase.from('partidas').delete().eq('id', id);
+    if (error) alert('Erro ao excluir partida: ' + error.message);
+    else await carregarDados();
+  };
+
   const gerarSemifinais = async () => {
     if (!confirm("Gerar Semifinais?")) return;
-    try { 
-      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'gerarSemifinais' }) }); 
+    try {
+      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'gerarSemifinais' }) });
       await carregarDados();
     } catch { alert("Falha na conexão."); }
   };
 
   const gerarFinalDireta = async () => {
     if (!confirm("Gerar a Grande Final Direta?")) return;
-    try { 
-      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'gerarFinalDireta' }) }); 
+    try {
+      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'gerarFinalDireta' }) });
       await carregarDados();
     } catch { alert("Falha na conexão."); }
   };
 
   const gerarFinais = async () => {
     if (!confirm("Gerar Finais?")) return;
-    try { 
-      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'gerarFinais' }) }); 
+    try {
+      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'gerarFinais' }) });
       await carregarDados();
     } catch { alert("Falha na conexão."); }
   };
 
   const encerrarCampeonatoPontosCorridos = async () => {
     if (!confirm("Tem a certeza que deseja encerrar o torneio?")) return;
-    try { 
-      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'encerrarCampeonatoPontosCorridos' }) }); 
+    try {
+      await fetch('/api/torneios/fases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ torneioId, acao: 'encerrarCampeonatoPontosCorridos' }) });
       await carregarDados();
     } catch { alert("Falha na conexão."); }
   };
@@ -312,7 +361,7 @@ export function useTorneio(torneioId: string) {
   const abrirEdicao = (p: Partida) => {
     setPartidaEditando(p.id); setEditPontosA(p.pontosA); setEditPontosB(p.pontosB);
     setEditSetsA(p.setsVencidosA || 0); setEditSetsB(p.setsVencidosB || 0);
-    setEditMestreTimeA(p.timeA.id); setEditMestreTimeB(p.timeB.id); 
+    setEditMestreTimeA(p.timeA.id); setEditMestreTimeB(p.timeB.id);
     setEditMestreStatus(p.status); setEditHorario(p.horario);
     setEditParciais(p.parciais || '');
   };
@@ -324,8 +373,8 @@ export function useTorneio(torneioId: string) {
     ultimoCliqueRef.current = 0;
     placarOtimistaRef.current[jogoId] = { pontosA: editPontosA, pontosB: editPontosB };
 
-    setPartidas(prev => prev.map(p => 
-      p.id === jogoId 
+    setPartidas(prev => prev.map(p =>
+      p.id === jogoId
         ? {
             ...p,
             pontosA: editPontosA,
@@ -344,11 +393,11 @@ export function useTorneio(torneioId: string) {
     setPartidaEditando(null);
 
     await supabase.from('partidas').update({
-        pontos_a: editPontosA, pontos_b: editPontosB, 
-        sets_vencidos_a: editSetsA, sets_vencidos_b: editSetsB,
-        time_a_id: editMestreTimeA, time_b_id: editMestreTimeB, 
-        status: editMestreStatus, horario: editHorario,
-        parciais: editParciais
+      pontos_a: editPontosA, pontos_b: editPontosB,
+      sets_vencidos_a: editSetsA, sets_vencidos_b: editSetsB,
+      time_a_id: editMestreTimeA, time_b_id: editMestreTimeB,
+      status: editMestreStatus, horario: editHorario,
+      parciais: editParciais
     }).eq('id', jogoId);
 
     await carregarDados();
@@ -358,7 +407,7 @@ export function useTorneio(torneioId: string) {
     if (!confirm("Deseja gerar o PDF e APAGAR o torneio da base de dados?")) return;
     window.print();
     setTimeout(async () => {
-      try { await supabase.from('torneios').delete().eq('id', torneioId); alert("Torneio excluído com sucesso!"); router.push('/setup'); } 
+      try { await supabase.from('torneios').delete().eq('id', torneioId); alert("Torneio excluído com sucesso!"); router.push('/setup'); }
       catch { alert("Erro."); }
     }, 1000);
   };
@@ -371,13 +420,13 @@ export function useTorneio(torneioId: string) {
       a.href = blobUrl; a.download = `QR-Code.png`; document.body.appendChild(a); a.click(); document.body.removeChild(a); window.URL.revokeObjectURL(blobUrl);
     } catch { alert('Erro ao descarregar.'); }
   };
-  
+
   const compartilharLink = () => {
-    if (navigator.share) { navigator.share({ title: regras?.nomeCampeonato || 'Torneio', url: urlAtual }).catch(() => {}); } 
+    if (navigator.share) { navigator.share({ title: regras?.nomeCampeonato || 'Torneio', url: urlAtual }).catch(() => {}); }
     else { navigator.clipboard.writeText(urlAtual); alert('Link copiado!'); }
   };
 
-  const jogoAtual = partidas.find(p => p.status === 'em_andamento'); 
+  const jogoAtual = partidas.find(p => p.status === 'em_andamento');
   const proximoJogo = partidas.find(p => p.status === 'pendente');
 
   const verificarInversaoFIVB = (jogo: Partida | undefined): boolean => {
@@ -388,12 +437,11 @@ export function useTorneio(torneioId: string) {
     const setsJogados = (jogo.setsVencidosA || 0) + (jogo.setsVencidosB || 0);
     if (setsJogados === 1) return true;
     if (setsJogados === 2) {
-        if (Math.max(jogo.pontosA, jogo.pontosB) >= 8) return true;
+      if (Math.max(jogo.pontosA, jogo.pontosB) >= 8) return true;
     }
     return false;
   };
 
-  // Combina a inversão automática da FIVB com a escolha manual do sorteio (XOR)
   const isInvertido = verificarInversaoFIVB(jogoAtual) !== Boolean(jogoAtual?.lado_invertido);
 
   return {
@@ -406,7 +454,7 @@ export function useTorneio(torneioId: string) {
     urlAtual, jogoAtual, proximoJogo, isInvertido,
     handleLogin, fazerLogout, atualizarNomeEquipe, handleUploadLogoGlobal, atualizarChaveEquipe,
     iniciarPartida, inverterLados, atualizarPlacar, recalcularTabela: () => {}, abrirEdicao, salvarEdicao, encerrarAcao,
-    gerarTabelaDinamica, gerarSemifinais, gerarFinalDireta, gerarFinais, encerrarCampeonatoPontosCorridos,
+    gerarTabelaDinamica, adicionarPartidaManual, excluirPartida, gerarSemifinais, gerarFinalDireta, gerarFinais, encerrarCampeonatoPontosCorridos,
     gerarRelatorioELimpar, baixarQRCode, compartilharLink
   };
 }
